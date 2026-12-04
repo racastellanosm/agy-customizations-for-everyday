@@ -1,5 +1,6 @@
 # agy-customizations-for-everyday
 
+[![CI](https://github.com/racastellanosm/agy-customizations-for-everyday/actions/workflows/ci.yml/badge.svg)](https://github.com/racastellanosm/agy-customizations-for-everyday/actions/workflows/ci.yml)
 [![Bash](https://img.shields.io/badge/Bash-3.2%2B-4EAA25?logo=gnubash&logoColor=white)](#requirements)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-blue)](#requirements)
 [![Runtime](https://img.shields.io/badge/Runtime-Zero%20Node%20%2F%20Python-orange)](#why-agy-customizations-for-everyday)
@@ -102,8 +103,8 @@ Contributions are welcome!
 
 - **Core principles:** Keep both scripts single-file, **Bash 3.2-compatible** (avoid `${var,,}`, `declare -A`, `mapfile`), fast, and free of heavy runtimes.
 - **Before opening a PR:**
-  1. Run syntax checks: `bash -n bin/agy-statusline.sh && bash -n bin/agy-title.sh`
-  2. Test against simulated payloads: single model, Orchestrator mode, 3rd-party model (`3p-*`), narrow `terminal_width`, and empty `{}` stdin.
+  1. Run syntax checks: `bash -n bin/agy-statusline.sh bin/agy-title.sh tests/run_tests.sh`
+  2. Run the test suite: `./tests/run_tests.sh`
 - **Ideas welcome:** Linux / WSL verification, optional color themes (e.g., Catppuccin / Tokyo Night), module visibility toggles, and support for new `agy` model/tier formats.
 
 ---

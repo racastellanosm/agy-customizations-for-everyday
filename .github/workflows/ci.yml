@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Bash syntax
+        run: bash -n bin/agy-statusline.sh bin/agy-title.sh tests/run_tests.sh
+
+      - name: Lint scripts with ShellCheck
+        run: shellcheck -S warning bin/agy-statusline.sh bin/agy-title.sh tests/run_tests.sh
+
+      - name: Run test suite
+        run: ./tests/run_tests.sh
