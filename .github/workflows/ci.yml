@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  test:
+    name: Test (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        run: |
+          git init --object-format=sha256
+          git fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_REF}"
+          git checkout FETCH_HEAD
+
+      - name: Check Bash syntax
+        run: bash -n bin/agy-statusline.sh bin/agy-title.sh tests/run_tests.sh
+
+      - name: Lint scripts with ShellCheck
+        run: shellcheck -S warning bin/agy-statusline.sh bin/agy-title.sh tests/run_tests.sh
+
+      - name: Run test suite
+        run: ./tests/run_tests.sh
