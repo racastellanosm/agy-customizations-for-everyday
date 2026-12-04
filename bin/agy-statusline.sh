@@ -314,7 +314,24 @@ PARSED=$(printf '%s' "$INPUT" | jq -r --argjson settings_orch "$SETTINGS_ORCH" -
        ""
      end) as $ctx_tokens
   | (if (.exceeds_200k_tokens // false) == true then "1" else "0" end) as $exceeds_200k
-  | ((.task_count // 0) | floor | if . < 0 then 0 else . end | tostring) as $task_count
+  | (
+      ((.task_count // 0) | if type == "number" then floor else 0 end)
+      + (if (.background_tasks | type) == "array" then
+           ([.background_tasks[] | select((.status // "" | tostring | ascii_downcase) | test("^(running|working|active|in_progress)$"))] | length)
+         elif (.background_tasks | type) == "object" then
+           ((.background_tasks.running_count // .background_tasks.active_count // 0) | if type == "number" then floor else 0 end)
+         else
+           0
+         end)
+      + (if (.subagents | type) == "array" then
+           ([.subagents[] | select((.status // "" | tostring | ascii_downcase) | test("^(running|working|active|in_progress)$"))] | length)
+         elif (.subagents | type) == "object" then
+           ((.subagents.active_count // .subagents.running_count // 0) | if type == "number" then floor else 0 end)
+         else
+           ((.subagent_count // 0) | if type == "number" then floor else 0 end)
+         end)
+      | if . < 0 then 0 else . end | tostring
+    ) as $task_count
   | (.agent_state // "idle" | tostring) as $state
   | (
       if .context_window.used_percentage != null then
