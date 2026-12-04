@@ -168,10 +168,41 @@ assert_contains "Claude model shows 3p-weekly (0%)" "$clean" "0%"
 assert_not_contains "Claude model omits bogus <1m on untouched 3p-weekly" "$clean" "<1m"
 assert_not_contains "Claude model hides gemini-5h (12%)" "$clean" "12%"
 
-# Context window token fallback
+# Context window token fallback & formatted token counts
 out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"idle","context_window":{"total_input_tokens":250000,"context_window_size":1000000}}' | run_status)
 clean=$(strip_ansi "$out")
-assert_contains "computes context percentage from tokens when used_percentage is missing" "$clean" "Context ███░░░░░░░ 25%"
+assert_contains "computes context percentage from tokens when used_percentage is missing" "$clean" "Context ███░░░░░░░ 25% (250k/1M)"
+
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"idle","context_window":{"used_percentage":8,"total_input_tokens":81678,"context_window_size":1048576}}' | run_status)
+clean=$(strip_ansi "$out")
+assert_contains "formats context tokens as 82k/1M" "$clean" "Context █░░░░░░░░░ 8% (82k/1M)"
+
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"idle","context_window":{"used_percentage":10}}' | run_status)
+clean=$(strip_ansi "$out")
+assert_not_contains "omits context tokens when context_window_size is absent" "$clean" "()"
+
+# Background tasks indicator
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"working","task_count":2,"context_window":{"used_percentage":10}}' | run_status)
+clean=$(strip_ansi "$out")
+assert_contains "shows background task count next to status when task_count > 0" "$clean" " 2  │  ● Running"
+
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"working","task_count":2,"context_window":{"used_percentage":10}}' | AGY_USE_NERD_FONT=0 run_status)
+clean=$(strip_ansi "$out")
+assert_contains "AGY_USE_NERD_FONT=0 uses gear fallback for tasks" "$clean" "⚙ 2  │  ● Running"
+
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"idle","task_count":0,"context_window":{"used_percentage":10}}' | run_status)
+clean=$(strip_ansi "$out")
+assert_contains "shows 0 background tasks when task_count is 0" "$clean" " 0  │  ● Idle"
+
+# IDE alignment with task_count > 0
+out=$(printf '{"model":{"id":"Orchestrator (Neon)","display_name":"Orchestrator (Neon)"},"plan_tier":"Google AI Pro","workspace":{"current_dir":"/tmp"},"agent_state":"working","task_count":2,"context_window":{"used_percentage":12,"total_input_tokens":81678,"context_window_size":1048576},"quota":{"gemini-5h":{"remaining_fraction":0.77,"reset_in_seconds":7980},"gemini-weekly":{"remaining_fraction":0.79,"reset_in_seconds":450000}},"terminal_width":140}' | run_status)
+clean=$(strip_ansi "$out")
+line1=$(printf '%s\n' "$clean" | sed -n '1p')
+line2=$(printf '%s\n' "$clean" | sed -n '2p')
+len1=$(printf '%s' "$line1" | wc -m | tr -d ' ')
+len2=$(printf '%s' "$line2" | wc -m | tr -d ' ')
+assert_eq "IDE alignment with tasks: Line 1 visible length is 138" "$len1" "138"
+assert_eq "IDE alignment with tasks: Line 2 visible length is 138" "$len2" "138"
 
 # Agent states
 for pair in "idle:Idle" "working:Running" "tool_use:Tool" "reviewing:Reviewing" "error:Error"; do
