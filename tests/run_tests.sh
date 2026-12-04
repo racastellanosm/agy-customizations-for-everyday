@@ -194,6 +194,18 @@ out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"cur
 clean=$(strip_ansi "$out")
 assert_contains "shows 0 background tasks when task_count is 0" "$clean" " 0  │  ● Idle"
 
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"working","subagents":[{"name":"research","status":"running"},{"name":"research","status":"running"},{"name":"research","status":"completed"}],"context_window":{"used_percentage":10}}' | run_status)
+clean=$(strip_ansi "$out")
+assert_contains "counts running subagents from subagents array" "$clean" " 2  │  ● Running"
+
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"idle","subagents":[{"name":"research","status":"completed"}],"context_window":{"used_percentage":10}}' | run_status)
+clean=$(strip_ansi "$out")
+assert_contains "ignores completed subagents in counter" "$clean" " 0  │  ● Idle"
+
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"working","task_count":1,"subagents":[{"name":"research","status":"running"},{"name":"research","status":"running"}],"context_window":{"used_percentage":10}}' | run_status)
+clean=$(strip_ansi "$out")
+assert_contains "combines task_count and running subagents" "$clean" " 3  │  ● Running"
+
 # IDE alignment with task_count > 0
 out=$(printf '{"model":{"id":"Orchestrator (Neon)","display_name":"Orchestrator (Neon)"},"plan_tier":"Google AI Pro","workspace":{"current_dir":"/tmp"},"agent_state":"working","task_count":2,"context_window":{"used_percentage":12,"total_input_tokens":81678,"context_window_size":1048576},"quota":{"gemini-5h":{"remaining_fraction":0.77,"reset_in_seconds":7980},"gemini-weekly":{"remaining_fraction":0.79,"reset_in_seconds":450000}},"terminal_width":140}' | run_status)
 clean=$(strip_ansi "$out")
