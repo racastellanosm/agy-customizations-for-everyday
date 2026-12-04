@@ -27,7 +27,7 @@ Lightweight, zero-dependency Bash scripts to make **Google Antigravity CLI (`agy
 
 | Script | Purpose | Key Details |
 | :--- | :--- | :--- |
-| [`bin/agy-statusline.sh`](bin/agy-statusline.sh) | 2-line TUI HUD status line | Model / Orchestrator (Planner + Executor), Plan Tier, Folder, Git branch + dirty `*`, Context bar, 5h/7d Usage bars + refresh countdowns, Agent State |
+| [`bin/agy-statusline.sh`](bin/agy-statusline.sh) | 2-line TUI HUD status line | Model / Orchestrator (Planner + Executor), Plan Tier, Folder, Git branch + dirty `*`, Context bar + token counts (`82k/1M`), 5h/7d Usage bars + refresh countdowns, Background tasks (`task_count`), Agent State |
 | [`bin/agy-title.sh`](bin/agy-title.sh) | Dynamic terminal window title | Tracks `conversation_title` (fallback to folder name or `"Antigravity"`), truncates cleanly at 60 chars |
 
 ---

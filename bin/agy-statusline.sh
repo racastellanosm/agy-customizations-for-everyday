@@ -16,6 +16,7 @@ if [ "$USE_NERD_FONT" = "1" ]; then
   ICON_CTX=""
   ICON_USAGE=""
   ICON_CLOCK=""
+  ICON_TASKS=""
 else
   ICON_MODEL="🤖"
   ICON_TIER="◈"
@@ -25,6 +26,7 @@ else
   ICON_CTX="▣"
   ICON_USAGE="⚡"
   ICON_CLOCK="◷"
+  ICON_TASKS="⚙"
 fi
 
 # ── TrueColor ANSI Palette ────────────────────────────────────────────────────
@@ -202,6 +204,15 @@ PARSED=$(printf '%s' "$INPUT" | jq -r --argjson settings_orch "$SETTINGS_ORCH" -
     | map(select(length > 0) | (.[0:1] | ascii_upcase) + .[1:])
     | join(" ");
 
+  def fmt_tokens:
+    if . >= 1000000 then
+      ((((. / 1000000) * 10) | round) / 10 | tostring | sub("\\.0$"; "")) + "M"
+    elif . >= 1000 then
+      (((. / 1000) | round) | tostring) + "k"
+    else
+      ((. | round) | tostring)
+    end;
+
   def normalize_model($raw; $sep_effort):
     ($raw // "" | tostring) as $s
     | ($s | sub("^(?i)gemini[- ]+[0-9]+(\\.[0-9]+)?[- ]*"; "")) as $no_prefix
@@ -297,6 +308,13 @@ PARSED=$(printf '%s' "$INPUT" | jq -r --argjson settings_orch "$SETTINGS_ORCH" -
   | (.workspace.current_dir // .workspace.project_dir // .cwd // "") as $cwd
   | (.plan_tier // "" | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $tier
   | (.terminal_width // 0 | floor | tostring) as $term_width
+  | (if (.context_window.context_window_size // 0) > 0 then
+       (((.context_window.total_input_tokens // 0) | fmt_tokens) + "/" + (.context_window.context_window_size | fmt_tokens))
+     else
+       ""
+     end) as $ctx_tokens
+  | (if (.exceeds_200k_tokens // false) == true then "1" else "0" end) as $exceeds_200k
+  | ((.task_count // 0) | floor | if . < 0 then 0 else . end | tostring) as $task_count
   | (.agent_state // "idle" | tostring) as $state
   | (
       if .context_window.used_percentage != null then
@@ -346,22 +364,26 @@ PARSED=$(printf '%s' "$INPUT" | jq -r --argjson settings_orch "$SETTINGS_ORCH" -
       ($ctx_pct | tostring),
       (if ($quotas | length) > 0 then $quotas else "__EMPTY__" end),
       (if ($tier | length) > 0 then $tier else "__EMPTY__" end),
-      $term_width
+      $term_width,
+      (if ($ctx_tokens | length) > 0 then $ctx_tokens else "__EMPTY__" end),
+      $exceeds_200k,
+      $task_count
     ]
   | join("\t")
 ' 2>/dev/null)
 
 if [ -z "$PARSED" ]; then
-  PARSED="SINGLE	Antigravity	__EMPTY__	__EMPTY__	idle	0	__EMPTY__	__EMPTY__	0"
+  PARSED="SINGLE	Antigravity	__EMPTY__	__EMPTY__	idle	0	__EMPTY__	__EMPTY__	0	__EMPTY__	0	0"
 fi
 
-IFS=$'\t' read -r MODEL_MODE MODEL_A MODEL_B CWD AGENT_STATE CTX_PCT QUOTAS_RAW PLAN_TIER TERM_WIDTH <<< "$PARSED"
+IFS=$'\t' read -r MODEL_MODE MODEL_A MODEL_B CWD AGENT_STATE CTX_PCT QUOTAS_RAW PLAN_TIER TERM_WIDTH CTX_TOKENS EXCEEDS_200K TASK_COUNT <<< "$PARSED"
 [ "$MODEL_A" = "__EMPTY__" ] && MODEL_A=""
 [ "$MODEL_B" = "__EMPTY__" ] && MODEL_B=""
 [ "$CWD" = "__EMPTY__" ] && CWD=""
 [ "$AGENT_STATE" = "__EMPTY__" ] && AGENT_STATE=""
 [ "$QUOTAS_RAW" = "__EMPTY__" ] && QUOTAS_RAW=""
 [ "$PLAN_TIER" = "__EMPTY__" ] && PLAN_TIER=""
+[ "$CTX_TOKENS" = "__EMPTY__" ] && CTX_TOKENS=""
 
 # ── Line 1: Model │ Folder │ Git │ Status ─────────────────────────────────────
 if [ "$MODEL_MODE" = "ORCH" ]; then
@@ -455,9 +477,16 @@ fi
 
 LINE1=$(align_line "$LINE1_LEFT" "$LINE1_RIGHT" "$TERM_WIDTH")
 
-# ── Line 2: Context │ Usage Quotas ────────────────────────── (left) │ Status (right)
+# ── Line 2: Context │ Usage Quotas ────────────────────────── (left) │ Tasks │ Status (right)
 CTX_BAR=$(render_bar "$CTX_PCT")
 LINE2_LEFT="${C_WHITE}${ICON_CTX} Context${C_RESET} ${CTX_BAR} ${C_WHITE}${CTX_PCT}%${C_RESET}"
+if [ -n "$CTX_TOKENS" ]; then
+  TOK_COLOR="$C_GRAY"
+  if [ "$EXCEEDS_200K" = "1" ]; then
+    TOK_COLOR="$C_YELLOW"
+  fi
+  LINE2_LEFT="${LINE2_LEFT} ${TOK_COLOR}(${CTX_TOKENS})${C_RESET}"
+fi
 
 if [ -n "$QUOTAS_RAW" ]; then
   QUOTA_STR=""
@@ -487,7 +516,12 @@ if [ -n "$QUOTAS_RAW" ]; then
   fi
 fi
 
-LINE2=$(align_line "$LINE2_LEFT" "$SEG_STATE" "$TERM_WIDTH")
+LINE2_RIGHT="$SEG_STATE"
+if [ "$TASK_COUNT" -gt 0 ] 2>/dev/null; then
+  LINE2_RIGHT="${C_YELLOW}${ICON_TASKS} ${TASK_COUNT}${C_RESET}${SEP}${SEG_STATE}"
+fi
+
+LINE2=$(align_line "$LINE2_LEFT" "$LINE2_RIGHT" "$TERM_WIDTH")
 
 printf '%s\n%s\n' "$LINE1" "$LINE2"
 exit 0
