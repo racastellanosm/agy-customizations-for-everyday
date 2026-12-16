@@ -177,6 +177,10 @@ out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"cur
 clean=$(strip_ansi "$out")
 assert_contains "formats context tokens as 82k/1M" "$clean" "Context █░░░░░░░░░ 8% (82k/1M)"
 
+out=$(printf '{"model":{"display_name":"Gemini 4 Neon (Medium)"},"workspace":{"current_dir":"/tmp"},"agent_state":"working","context_window":{"used_percentage":55.7140625,"total_input_tokens":285256,"context_window_size":1048576}}' | run_status)
+clean=$(strip_ansi "$out")
+assert_contains "computes context percentage from total_input_tokens/context_window_size even when used_percentage differs" "$clean" "Context ███░░░░░░░ 27% (285k/1M)"
+
 out=$(printf '{"model":{"display_name":"Gemini 4 Neon (High)"},"workspace":{"current_dir":"/tmp"},"agent_state":"idle","context_window":{"used_percentage":10}}' | run_status)
 clean=$(strip_ansi "$out")
 assert_not_contains "omits context tokens when context_window_size is absent" "$clean" "()"
