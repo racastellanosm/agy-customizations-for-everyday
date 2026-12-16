@@ -334,10 +334,10 @@ PARSED=$(printf '%s' "$INPUT" | jq -r --argjson settings_orch "$SETTINGS_ORCH" -
     ) as $task_count
   | (.agent_state // "idle" | tostring) as $state
   | (
-      if .context_window.used_percentage != null then
+      if (.context_window.total_input_tokens != null) and ((.context_window.context_window_size // 0) > 0) then
+        ((.context_window.total_input_tokens * 100 / .context_window.context_window_size) | round)
+      elif .context_window.used_percentage != null then
         (.context_window.used_percentage | round)
-      elif (.context_window.context_window_size // 0) > 0 then
-        (((.context_window.total_input_tokens // 0) * 100 / .context_window.context_window_size) | round)
       else
         0
       end
